@@ -2,7 +2,7 @@
 <html lang="fr" class="booting">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="202612012021">
+<meta name="build" content="202612012026">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feuille de match en direct</title>
@@ -2513,7 +2513,7 @@ document.addEventListener("DOMContentLoaded", function(){
   "use strict";
 
   /* ============ Version de la page : un téléphone qui garde une ancienne copie se met à jour seul ============ */
-  var BUILD = "202612012021";
+  var BUILD = "202612012026";
   (function(){
     const tag = document.getElementById("buildTag");
     if(tag && /^\d{12}$/.test(BUILD)) tag.textContent = "Version " + BUILD.slice(0, 4) + "-" + BUILD.slice(4, 6) + "-" + BUILD.slice(6, 8) + " " + BUILD.slice(8, 10) + " h " + BUILD.slice(10, 12);
@@ -2705,6 +2705,13 @@ document.addEventListener("DOMContentLoaded", function(){
   // Type d'une partie selon sa date : avec une date de début de saison, avant = pré-saison, à partir de = saison
   const phaseFor = (cat, date) => { const s = cfgRegStart[cat || currentCat]; return s && date ? (String(date) >= s ? "reg" : "pre") : (cfgPhases[cat || currentCat] === "reg" ? "reg" : "pre"); };
   const defPhase = cat => phaseFor(cat, todayStr());
+  // Partie du calendrier qui tombe pendant un tournoi où joue une des deux équipes : c'est une partie de tournoi
+  function tourOnDate(cat, date, a, b){
+    if(!date) return false;
+    return Object.keys(catTours).some(id => { const t = tourOf(catTours[id], true); if(!t.start || t.start > date || (t.end || t.start) < date) return false;
+      const has = n => !!n && (t.tpools.some(x => tSame(x.n, n)) || t.rounds.some(r => r.games.some(g => tSame(g.a, n) || tSame(g.b, n))) || Object.keys(t.teams).some(k => presets[k] && tSame(presets[k].name, n)));
+      return has(a) && has(b) || (id.split("/")[0] === cat && (has(a) || has(b)) && t.rounds.some(r => r.games.some(g => g.d === date))); });
+  }
   let phaseView = null;                // filtre des statistiques : "<année>|pre", "<année>|reg" ou "<année>|all" (null = saison en cours, type par défaut)
   const seasonOf = at => { const d = new Date(at || Date.now()); return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; };   // saison de juillet à juin
   const seasonLabel = y => String(y % 100).padStart(2, "0") + "-" + String((y + 1) % 100).padStart(2, "0");
@@ -5335,7 +5342,7 @@ document.addEventListener("DOMContentLoaded", function(){
       if(!aid && g.arenaName) aid = addArena(g.arenaName, g.city, g.address);
       const entry = { date: g.date, time: g.time, a: A.name, b: B.name, aKey: A.key, bKey: B.key,
                       place: aid ? arenas[aid].name : "", arena: aid || "", end: old ? old.end : "", histKey: old ? old.histKey : "", ics: g.uid,
-                      phase: (old && old.phase) || (calOrg === currentOrg ? phaseFor(calCat, g.date) : "pre") };
+                      phase: calOrg === currentOrg && tourOnDate(calCat, g.date, A.name, B.name) ? "tour" : (old && old.phase) || (calOrg === currentOrg ? phaseFor(calCat, g.date) : "pre") };
       if(old && old.played){ entry.scoreA = old.scoreA; entry.scoreB = old.scoreB; }
       if(old && old.started) entry.started = old.started;
       if(A.name === B.name) return;
@@ -5416,7 +5423,7 @@ document.addEventListener("DOMContentLoaded", function(){
           seen[id] = true;
           let aid = icsArena(g); if(!aid && g.arenaName) aid = addArena(g.arenaName, g.city, g.address);
           const entry = Object.assign({}, old || {}, { date: g.date, time: g.time, a: A.name, b: B.name, aKey: A.key, bKey: B.key,
-                          place: aid ? arenas[aid].name : "", arena: aid || "", ics: g.uid, feed: key, phase: (old && old.phase) || phaseFor(cat, g.date) });
+                          place: aid ? arenas[aid].name : "", arena: aid || "", ics: g.uid, feed: key, phase: tourOnDate(cat, g.date, A.name, B.name) ? "tour" : (old && old.phase) || phaseFor(cat, g.date) });
           const same = old && ["date", "time", "a", "b", "aKey", "bKey", "place", "arena", "feed"].every(f => String(old[f] || "") === String(entry[f] || ""));
           if(same && !moved) return;
           ref(base + "/calendar/" + id).set(entry); if(old) updated++; else added++;
@@ -6077,7 +6084,7 @@ document.addEventListener("DOMContentLoaded", function(){
     const sy = seasonOf(Date.now());
     Object.assign(keys, histKeysAll);
     historyAll.forEach(h => { keys[h.key] = true; if(phaseOfM(h.m) === "reg" && seasonOf(h.at) === sy) games.push({ a: h.a, b: h.b, gA: h.gA, gB: h.gB, ot: h.s.period === 3 }); });
-    calendarList.forEach(c => { if(c.played && c.phase === "reg" && seasonOf(c.at) === sy && !(c.histKey && keys[c.histKey])) games.push({ a: c.a, b: c.b, gA: Number(c.scoreA), gB: Number(c.scoreB), ot: !!c.end }); });
+    calendarList.forEach(c => { if(c.played && c.phase === "reg" && !tourOnDate(currentCat, c.date, c.a, c.b) && seasonOf(c.at) === sy && !(c.histKey && keys[c.histKey])) games.push({ a: c.a, b: c.b, gA: Number(c.scoreA), gB: Number(c.scoreB), ot: !!c.end }); });
     const T = {}, row = n => T[n] || (T[n] = { n: n, pj: 0, v: 0, d: 0, dp: 0, nu: 0, bp: 0, bc: 0 });
     games.forEach(g => {
       const A = row(g.a), B = row(g.b);
@@ -6089,7 +6096,7 @@ document.addEventListener("DOMContentLoaded", function(){
     // … sauf les équipes venues d'un tournoi : elles ne paraissent que si elles ont une partie de saison régulière
     const inTour = n => Object.keys(catTours).some(id => { const t = tourOf(catTours[id], true);
       return t.tpools.some(x => tSame(x.n, n)) || t.rounds.some(r => r.games.some(g => tSame(g.a, n) || tSame(g.b, n))); });
-    const inReg = n => calendarList.some(c => c.phase === "reg" && (tSame(c.a, n) || tSame(c.b, n)));
+    const inReg = n => calendarList.some(c => c.phase === "reg" && (tSame(c.a, n) || tSame(c.b, n)) && !tourOnDate(currentCat, c.date, c.a, c.b));
     Object.keys(presets).forEach(k => { const p = presets[k]; if(!p || !p.name || p.category !== currentCat) return;
       if(!p.own && !T[p.name] && inTour(p.name) && !inReg(p.name)) return;
       row(p.name); });
