@@ -2,7 +2,7 @@
 <html lang="fr" class="booting">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="202611280006">
+<meta name="build" content="202612012021">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feuille de match en direct</title>
@@ -2513,7 +2513,7 @@ document.addEventListener("DOMContentLoaded", function(){
   "use strict";
 
   /* ============ Version de la page : un téléphone qui garde une ancienne copie se met à jour seul ============ */
-  var BUILD = "202611280006";
+  var BUILD = "202612012021";
   (function(){
     const tag = document.getElementById("buildTag");
     if(tag && /^\d{12}$/.test(BUILD)) tag.textContent = "Version " + BUILD.slice(0, 4) + "-" + BUILD.slice(4, 6) + "-" + BUILD.slice(6, 8) + " " + BUILD.slice(8, 10) + " h " + BUILD.slice(10, 12);
@@ -6086,7 +6086,13 @@ document.addEventListener("DOMContentLoaded", function(){
       else { const W = g.gA > g.gB ? A : B, L = W === A ? B : A; W.v++; if(g.ot) L.dp++; else L.d++; }
     });
     // Toutes les équipes de la catégorie paraissent, même sans partie jouée (ordre alphabétique avant le début de la saison)
-    Object.keys(presets).forEach(k => { const p = presets[k]; if(p && p.name && p.category === currentCat) row(p.name); });
+    // … sauf les équipes venues d'un tournoi : elles ne paraissent que si elles ont une partie de saison régulière
+    const inTour = n => Object.keys(catTours).some(id => { const t = tourOf(catTours[id], true);
+      return t.tpools.some(x => tSame(x.n, n)) || t.rounds.some(r => r.games.some(g => tSame(g.a, n) || tSame(g.b, n))); });
+    const inReg = n => calendarList.some(c => c.phase === "reg" && (tSame(c.a, n) || tSame(c.b, n)));
+    Object.keys(presets).forEach(k => { const p = presets[k]; if(!p || !p.name || p.category !== currentCat) return;
+      if(!p.own && !T[p.name] && inTour(p.name) && !inReg(p.name)) return;
+      row(p.name); });
     const rows = Object.keys(T).map(k => T[k]); rows.forEach(r => { r.pts = r.v * P.w + r.dp * P.o + r.nu * P.t + r.d * P.l; r.dif = r.bp - r.bc; });
     rows.sort((x, y) => y.pts - x.pts || y.v - x.v || y.dif - x.dif || x.pj - y.pj || x.n.localeCompare(y.n, "fr", { numeric: true }));
     if(!games.length) setText("standSub", "La saison n'est pas encore commencée · " + String(currentCat).toUpperCase() + " · équipes en ordre alphabétique");
