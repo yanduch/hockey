@@ -27,7 +27,7 @@ if (MODE === "find") {
   for (const [k, c] of Object.entries(cal)) if (c && c.histKey) console.log("CAL " + JSON.stringify({ k, date: c.date, a: c.a, b: c.b, sa: c.scoreA, sb: c.scoreB, hk: c.histKey }));
 } else if (MODE === "set") {
   // DATA = { "chemin relatif à QUERY": valeur (null = supprimer) }
-  if (!/^[a-z0-9_]+\/[a-z0-9_]+$/i.test(Q)) throw new Error("org/cat invalide");
+  if (!/^[a-z0-9_]+(\/[a-z0-9_]+)?$/i.test(Q)) throw new Error("org ou org/cat invalide");
   const ops = JSON.parse(process.env.DATA || "{}");
   for (const [p, v] of Object.entries(ops)) {
     if (!/^[A-Za-z0-9_\-\/]+$/.test(p)) throw new Error("chemin invalide " + p);
