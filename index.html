@@ -2,7 +2,7 @@
 <html lang="fr" class="booting">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="202612081918">
+<meta name="build" content="202612082129">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feuille de match en direct</title>
@@ -1268,8 +1268,8 @@ body:not(.role-marqueur) .marqueur-only{display:none !important}
 
 <dialog id="jaSheet">
   <div class="sheet-in">
-    <h2>Joueur affilié (JA)</h2>
-    <p class="ctx">Un joueur d'une catégorie plus jeune (ou de calibre inférieur) de l'organisation peut jouer avec cette équipe. Il garde sa fiche dans son équipe ; une fiche JA est créée ici, et le total des deux est affiché.</p>
+    <h2 id="jaTitle">Joueur affilié (JA)</h2>
+    <p class="ctx" id="jaCtx">Un joueur d'une catégorie plus jeune (ou de calibre inférieur) de l'organisation peut jouer avec cette équipe. Il garde sa fiche dans son équipe ; une fiche JA est créée ici, et le total des deux est affiché.</p>
     <label for="jaTeam" style="display:block;font-size:.85rem;font-weight:600;margin:.4rem 0 .3rem;">Son équipe</label>
     <select id="jaTeam" class="full-input"></select>
     <div id="jaList" class="ja-list"></div>
@@ -2110,6 +2110,7 @@ body:not(.role-marqueur) .marqueur-only{display:none !important}
     <div class="roster-grid" id="rosterForm"></div>
     <button type="button" class="act-2" id="addPlayerBtn" style="width:100%;min-height:2.2rem;margin-bottom:.4rem;font-size:.85rem;">+ Ajouter un joueur</button>
     <button type="button" class="act-2" id="addJaBtn" style="width:100%;min-height:2.2rem;margin-bottom:.4rem;font-size:.85rem;">+ Ajouter un joueur affilié (JA)</button>
+    <button type="button" class="act-2" id="addOrgPlBtn" style="width:100%;min-height:2.2rem;margin-bottom:.4rem;font-size:.85rem;">👥 Prendre des joueurs de l'organisation (toutes catégories)</button>
     <button type="button" class="act-2" id="jaOutBtn" style="width:100%;min-height:2.2rem;margin-bottom:.8rem;font-size:.85rem;">↗ Affilier un de nos joueurs à une catégorie supérieure</button>
 
     <label style="display:block;font-size:.8rem;margin-bottom:.2rem;font-weight:600;">Staff :</label>
@@ -2516,7 +2517,7 @@ document.addEventListener("DOMContentLoaded", function(){
   "use strict";
 
   /* ============ Version de la page : un téléphone qui garde une ancienne copie se met à jour seul ============ */
-  var BUILD = "202612081918";
+  var BUILD = "202612082129";
   (function(){
     const tag = document.getElementById("buildTag");
     if(tag && /^\d{12}$/.test(BUILD)) tag.textContent = "Version " + BUILD.slice(0, 4) + "-" + BUILD.slice(4, 6) + "-" + BUILD.slice(6, 8) + " " + BUILD.slice(8, 10) + " h " + BUILD.slice(10, 12);
@@ -4231,7 +4232,22 @@ document.addEventListener("DOMContentLoaded", function(){
     $("rosterForm").appendChild(row);
   }
   // Joueurs affiliés : choisis dans une équipe d'une catégorie de rang inférieur, même organisation
+  // Mode « org » : copier des joueurs de n'importe quelle équipe de l'organisation (ex. : équipes mélangées d'un tournoi maison).
+  // Le joueur est copié (numéro, nom, position) : ses statistiques ici restent séparées de sa fiche d'origine.
+  let jaMode = "ja", jaPick = {};
+  const JA_CTX = "Un joueur d'une catégorie plus jeune (ou de calibre inférieur) de l'organisation peut jouer avec cette équipe. Il garde sa fiche dans son équipe ; une fiche JA est créée ici, et le total des deux est affiché.";
+  on("addOrgPlBtn", "click", () => {
+    const teams = Object.keys(manageTeamPresets).filter(k => { const t = manageTeamPresets[k]; return k !== editingTeamKey && t && t.own && t.name && toArr(t.roster).some(p => p && !p.ja); })
+      .sort((x, y) => String(manageTeamPresets[x].category).localeCompare(String(manageTeamPresets[y].category)) || manageTeamPresets[x].name.localeCompare(manageTeamPresets[y].name, "fr"));
+    if(!teams.length){ notify("Aucune équipe de l'organisation n'a de joueurs inscrits.", "info"); return; }
+    jaMode = "org"; jaPick = {};
+    setText("jaTitle", "Joueurs de l'organisation");
+    setText("jaCtx", "Choisissez l'équipe d'origine, cochez les joueurs, changez d'équipe au besoin (les cases cochées sont gardées), puis touchez Ajouter. Les joueurs sont copiés : ce qu'ils font ici ne change pas leur fiche d'origine.");
+    fillSelect($("jaTeam"), teams.map(k => ({ value: k, label: String(manageTeamPresets[k].category).toUpperCase() + " · " + manageTeamPresets[k].name })), teams[0]);
+    jaRender(); swapDlg("rosterSheet", "jaSheet");
+  });
   on("addJaBtn", "click", () => {
+    jaMode = "ja"; setText("jaTitle", "Joueur affilié (JA)"); setText("jaCtx", JA_CTX);
     const meCat = $("editTeamCatSelect").value || (editingTeamKey && manageTeamPresets[editingTeamKey] && manageTeamPresets[editingTeamKey].category) || "";
     const r0 = catRank(meCat);
     const teams = Object.keys(manageTeamPresets).filter(k => { const t = manageTeamPresets[k]; return k !== editingTeamKey && t && t.own && t.name && t.category && catRank(t.category) < r0 && toArr(t.roster).length; })
@@ -4244,6 +4260,12 @@ document.addEventListener("DOMContentLoaded", function(){
   function jaRender(){
     const k = $("jaTeam").value, t = manageTeamPresets[k], box = $("jaList"); box.textContent = "";
     const have = {}; $("rosterForm").querySelectorAll(".roster-row.ja").forEach(r => { try{ const j = JSON.parse(r.dataset.ja); have[j.team + "|" + j.pid] = 1; }catch(e){} });
+    if(jaMode === "org"){ const names = {}; $("rosterForm").querySelectorAll(".roster-row .r-name").forEach(i => { if(i.value.trim()) names[normKey(i.value)] = 1; });
+      toArr(t && t.roster).map(normPlayer).forEach((p, i) => { if(p.ja || !p.name) return; const key = k + "|" + i, dup = !!names[normKey(p.name)];
+        const l = el("label", "check-row"), c = el("input"); c.type = "checkbox"; c.checked = !!jaPick[key]; c.disabled = dup;
+        c.addEventListener("change", () => { if(c.checked) jaPick[key] = 1; else delete jaPick[key]; });
+        l.appendChild(c); l.appendChild(el("span", null, (p.no ? "#" + p.no + " " : "") + p.name + (p.pos === "G" ? " (G)" : p.pos === "D" ? " (D)" : "") + (dup ? " — déjà dans l'équipe" : ""))); box.appendChild(l); });
+      return; }
     toArr(t && t.roster).map(normPlayer).forEach((p, i) => { if(p.ja) return; const pid = pidOf(p, i);
       const l = el("label", "check-row"), c = el("input"); c.type = "checkbox"; c.value = pid; c.dataset.i = i; c.disabled = !!have[k + "|" + pid];
       l.appendChild(c); l.appendChild(el("span", null, (p.no ? "#" + p.no + " " : "") + p.name + (p.pos === "G" ? " (G)" : "") + (have[k + "|" + pid] ? " — déjà ajouté" : ""))); box.appendChild(l); });
@@ -4296,6 +4318,11 @@ document.addEventListener("DOMContentLoaded", function(){
   });
   on("jaCancel", "click", () => swapDlg("jaSheet", "rosterSheet"));
   on("jaAdd", "click", () => {
+    if(jaMode === "org"){ let n = 0;
+      Object.keys(jaPick).forEach(key => { const [k, i] = key.split("|"), p = toArr(manageTeamPresets[k] && manageTeamPresets[k].roster).map(normPlayer)[Number(i)]; if(!p) return; addRosterRow(p.no, p.name, p.pos); n++; });
+      jaPick = {}; swapDlg("jaSheet", "rosterSheet");
+      if(n) notify(n + " joueur" + (n > 1 ? "s ajoutés" : " ajouté") + ". Vérifiez les numéros (deux joueurs peuvent avoir le même), puis touchez « Enregistrer l'équipe ».", "info");
+      return; }
     const k = $("jaTeam").value, t = manageTeamPresets[k], r = toArr(t && t.roster).map(normPlayer); let n = 0;
     $("jaList").querySelectorAll("input:checked").forEach(c => { const p = r[Number(c.dataset.i)]; if(!p) return;
       addRosterRow(p.no, p.name, p.pos, { team: k, pid: c.value, cat: t.category || "" }); n++; });
