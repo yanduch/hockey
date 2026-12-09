@@ -2,7 +2,7 @@
 <html lang="fr" class="booting">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="202612012026">
+<meta name="build" content="202612081918">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feuille de match en direct</title>
@@ -525,6 +525,7 @@ html.standalone .wrap{padding-top:max(.75rem, env(safe-area-inset-top))}
 .tour-card.closed .tour-body{display:none}
 .tour-card{border:1px solid var(--line, rgba(127,127,127,.3));border-radius:12px;padding:.5rem .7rem}
 .tour-meta{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}
+.tour-info{white-space:pre-wrap;font-size:.85rem;line-height:1.4;margin:.2rem 0 .7rem;padding:.55rem .7rem;border-radius:10px;background:rgba(127,127,127,.12);border-left:3px solid var(--accent, #5b8def)}
 .tour-pool h4,.tour-tree-h{margin:.6rem 0 .3rem;font-size:.9rem}
 .tour-pool table{width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:.4rem}
 .tour-pool td,.tour-pool th{padding:.2rem .3rem;border-bottom:1px solid rgba(127,127,127,.25);text-align:center}
@@ -1217,6 +1218,8 @@ body:not(.role-marqueur) .marqueur-only{display:none !important}
     </div>
     <label class="f-lbl" for="trPlace">Lieu</label>
     <input type="text" id="trPlace" class="full-input" maxlength="60" placeholder="Aréna, ville">
+    <label class="f-lbl" for="trInfo">Informations pour les parents et joueurs (facultatif)</label>
+    <textarea id="trInfo" class="full-input" rows="4" maxlength="1500" placeholder="Heure de départ, lunch, matériel à apporter…"></textarea>
     <div class="f-lbl">Nos équipes inscrites</div>
     <div id="trTeams" class="ja-list" style="margin-top:0"></div>
     <h3 class="tr-h">Poules</h3>
@@ -2513,7 +2516,7 @@ document.addEventListener("DOMContentLoaded", function(){
   "use strict";
 
   /* ============ Version de la page : un téléphone qui garde une ancienne copie se met à jour seul ============ */
-  var BUILD = "202612012026";
+  var BUILD = "202612081918";
   (function(){
     const tag = document.getElementById("buildTag");
     if(tag && /^\d{12}$/.test(BUILD)) tag.textContent = "Version " + BUILD.slice(0, 4) + "-" + BUILD.slice(4, 6) + "-" + BUILD.slice(6, 8) + " " + BUILD.slice(8, 10) + " h " + BUILD.slice(10, 12);
@@ -6216,7 +6219,7 @@ document.addEventListener("DOMContentLoaded", function(){
   }
   function tourTeams(t){ const o = {}; if(t && t.team) o[t.team] = 1; const m = t && t.teams; if(m && typeof m === "object") Object.keys(m).forEach(k => { if(m[k]) o[k] = 1; }); return o; }
   function tourOf(t, raw){ const T = tourOfRaw(t); return raw ? T : tourResolve(T); }
-  function tourOfRaw(t){ return { name: String(t && t.name || "Tournoi"), start: String(t && t.start || ""), end: String(t && t.end || t && t.start || ""), place: String(t && t.place || ""), teams: tourTeams(t),
+  function tourOfRaw(t){ return { name: String(t && t.name || "Tournoi"), start: String(t && t.start || ""), end: String(t && t.end || t && t.start || ""), place: String(t && t.place || ""), info: String(t && t.info || "").slice(0, 1500), teams: tourTeams(t),
     npools: Math.max(0, Math.min(8, Number(t && t.npools) || 0)), tpools: toArr(t && t.tpools).filter(x => x && x.n).map(x => ({ n: String(x.n), p: String(x.p || "") })),
     rounds: toArr(t && t.rounds).filter(Boolean).map(r => ({ name: String(r.name || ""), pool: !!r.pool, games: toArr(r.games).filter(Boolean).map(g => ({ when: String(g.when || ""), d: /^\d{4}-\d\d-\d\d$/.test(String(g.d || "")) ? String(g.d) : "", no: Number(g.no) > 0 ? Math.floor(Number(g.no)) : 0, a: String(g.a || ""), b: String(g.b || ""), sa: g.sa === "" || g.sa == null ? "" : Number(g.sa), sb: g.sb === "" || g.sb == null ? "" : Number(g.sb) })) })) }; }
   const tSame = (a, b) => !!a && !!b && (a === b || !!sameTeamName(a, [b]));
@@ -6307,6 +6310,7 @@ document.addEventListener("DOMContentLoaded", function(){
     card.appendChild(el("h3", null, "🏆 " + t.name));
     const dfmt = ds => { const p = ds.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString("fr-CA", { day: "numeric", month: "long" }); };
     card.appendChild(el("div", "tour-meta", [t.start ? (t.end && t.end !== t.start ? "Du " + dfmt(t.start) + " au " + dfmt(t.end) : dfmt(t.start)) : "", t.place ? "📍 " + t.place : ""].filter(Boolean).join(" · ")));
+    if(t.info){ const inf = el("div", "tour-info", t.info); card.appendChild(inf); }
     const byPool = tourPoolGroups(t);
     if(byPool) byPool.forEach(P => { const pb = el("div", "tour-pool"); pb.appendChild(el("h4", null, P.name));
         if(P.members) pb.appendChild(poolTable({ games: P.games }, meName, P.members));
@@ -6449,7 +6453,7 @@ document.addEventListener("DOMContentLoaded", function(){
     tourEditId = id; const t = tourOf(id ? tourMgr[id] : data || { start: todayStr() }, true), cat = id ? id.split("/")[0] : calCat;
     if(!id && !data){ const tm = calTeamKey(); if(tm) t.teams[tm] = 1; }
     setText("tourEditTitle", (id ? "Modifier le tournoi" : "Nouveau tournoi") + " · " + cat.toUpperCase());
-    $("trName").value = id || data ? t.name : ""; $("trStart").value = t.start; $("trEnd").value = t.end; $("trPlace").value = t.place;
+    $("trName").value = id || data ? t.name : ""; $("trStart").value = t.start; $("trEnd").value = t.end; $("trPlace").value = t.place; $("trInfo").value = t.info || "";
     // Nos équipes inscrites : toutes les catégories, cochées si inscrites
     const box = $("trTeams"); box.textContent = "";
     Object.keys(calPresets).filter(k => calPresets[k] && calPresets[k].name && calPresets[k].own)
@@ -6554,7 +6558,7 @@ document.addEventListener("DOMContentLoaded", function(){
         .filter(g => g.a || g.b) }));
     const id = tourEditId || (calCat + "/" + uid()), teams = {};
     $("trTeams").querySelectorAll("input:checked").forEach(c => { teams[c.value] = true; });
-    ref(tourPath(id)).set({ name: name, start: start, end: end, place: str($("trPlace").value, ""), teams: teams, rounds: rounds,
+    ref(tourPath(id)).set({ name: name, start: start, end: end, place: str($("trPlace").value, ""), info: String($("trInfo").value || "").trim().slice(0, 1500), teams: teams, rounds: rounds,
       npools: Number($("trNpools").value) || 1, tpools: (trPoolRead(), trPoolList.map(x => ({ n: x.n, p: x.p || "" }))), updatedAt: Date.now() });
     // Équipes du tournoi qui ne sont pas encore dans la catégorie : proposer de les ajouter (pour la saison régulière)
     const tcat = id.split("/")[0], unknown = tourUnknownTeams(rounds, tcat);
