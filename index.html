@@ -2,7 +2,7 @@
 <html lang="fr" class="booting">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="202612082129">
+<meta name="build" content="202612090849">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feuille de match en direct</title>
@@ -131,6 +131,8 @@ html.score-mode #scoreExit{display:flex;position:fixed;top:calc(.5rem + env(safe
 @keyframes tickerIn { from { transform: translate3d(var(--cw), 0, 0); } to { transform: translate3d(0, 0, 0); } }
 @keyframes tickerLoop { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(calc(-1 * var(--uw)), 0, 0); } }
 
+.cat-banner{text-align:center;font-weight:900;font-size:2.4rem;line-height:1;letter-spacing:.04em;margin:.2rem 0 .45rem;padding:.35rem .5rem;border-radius:14px;background:var(--surface);color:var(--ink, inherit)}
+.cat-banner small{display:block;font-size:.8rem;font-weight:600;letter-spacing:0;opacity:.75;margin-top:.25rem}
 .board{display:grid;grid-template-columns:1fr 5.8rem 1fr;background:var(--surface);border-radius:14px;padding:.9rem .3rem 1rem;gap:.2rem;}
 .side{min-width:0;text-align:center;display:flex;flex-direction:column;align-items:center;overflow:hidden;}
 .team-header{display:flex;align-items:center;justify-content:center;gap:.2rem;width:100%;overflow:hidden;}
@@ -953,6 +955,7 @@ body:not(.role-marqueur) .marqueur-only{display:none !important}
   </div>
 
   <div class="sim-bar" id="simBar" hidden><span id="simBarTxt">🎮 <b>SIMULATION DE PARTIE</b> · ce n'est pas un vrai match</span><button type="button" id="simStop">Arrêter</button><button type="button" id="simRelaunch" hidden>🎮 Relancer la simulation</button></div>
+  <div class="cat-banner" id="catBanner" hidden></div>
   <section class="board" aria-label="Pointage">
     <div class="side a">
       <span class="side-tag">Local</span>
@@ -2517,7 +2520,7 @@ document.addEventListener("DOMContentLoaded", function(){
   "use strict";
 
   /* ============ Version de la page : un téléphone qui garde une ancienne copie se met à jour seul ============ */
-  var BUILD = "202612082129";
+  var BUILD = "202612090849";
   (function(){
     const tag = document.getElementById("buildTag");
     if(tag && /^\d{12}$/.test(BUILD)) tag.textContent = "Version " + BUILD.slice(0, 4) + "-" + BUILD.slice(4, 6) + "-" + BUILD.slice(6, 8) + " " + BUILD.slice(8, 10) + " h " + BUILD.slice(10, 12);
@@ -6989,6 +6992,10 @@ document.addEventListener("DOMContentLoaded", function(){
 
   function render(){
     const n = state.names, started = isStarted(state), game = hasGame(state);
+    // Catégorie en gros au-dessus du pointage (ex. : M15 / M18 quand les mêmes équipes Bleu-Blanc-Rouge jouent dans deux catégories)
+    try{ const cb = $("catBanner"), cl = String(currentCat || "").toUpperCase().replace(/COUPE$/, "");
+      let sub = ""; if(state.phase === "tour" && state.tour){ const tid = String(state.tour).split("/").slice(0, 2).join("/"); if(catTours[tid]) sub = tourOf(catTours[tid], true).name; }
+      const sig = game ? cl + "|" + sub : ""; if(cb.dataset.sig !== sig){ cb.dataset.sig = sig; cb.hidden = !game; cb.textContent = cl; if(sub) cb.appendChild(el("small", null, sub)); } }catch(e){}
     try{ if(isOpen("standBlock") && liveTourId() !== standAutoFor) renderStandings(); }catch(e){}
     if($("nameA").value !== n.a) $("nameA").value = n.a;      // les noms viennent des équipes choisies au lancement de la partie
     if($("nameB").value !== n.b) $("nameB").value = n.b;      // (« Local » et « Visiteur » par défaut)
