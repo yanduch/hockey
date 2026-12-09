@@ -2,7 +2,7 @@
 <html lang="fr" class="booting">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="202612090849">
+<meta name="build" content="202612090951">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Feuille de match en direct</title>
@@ -174,6 +174,8 @@ body:not(.role-admin) .name{pointer-events:none;border-bottom-color:transparent}
 #playMode.swap .pm-row>:first-child,#playMode.swap .pm-mid .pm-team.v{order:2}
 #playMode.swap .pm-mid .pm-pause{order:3}
 #pmTime{cursor:pointer}
+#playMode .pm-cat{font-weight:900;color:#FFD43B;padding:0 .45rem;border:3px solid #FFD43B;border-radius:12px;line-height:1.05}
+#playMode .pm-cat:empty{display:none}
 #playMode .pm-team{text-align:center;min-width:0}
 #playMode .pm-team small{display:block;font-size:1.05rem;font-weight:700;color:#93A6B7;letter-spacing:.04em}
 #playMode .pm-team b{display:block;font-size:clamp(1.15rem,5.6vw,1.9rem);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1355,7 +1357,7 @@ body:not(.role-marqueur) .marqueur-only{display:none !important}
     <button type="button" class="pm-pause" id="pmToggle"><span class="pm-play"><span class="ic" id="pmIcon">❚❚</span><span id="pmLabel">Pause</span></span><span class="pm-per" id="pmPeriod">PÉRIODE 1</span></button>
   </div>
   <div class="pm-clock">
-    <div class="pm-time"><span id="pmTime" title="Toucher pour ajuster le temps">20:00</span><button type="button" class="pm-x" id="pmClose" aria-label="Revenir au mode normal" title="Revenir au mode normal">✕</button><button type="button" class="pm-x" id="pmSwap" aria-label="Changer les équipes de côté" title="Changer les équipes de côté">⇄</button><span class="pm-penrow"><button type="button" class="pm-x pm-penp" id="pmPenPause" hidden title="Arrêt de jeu : suspend le temps des punitions (le chrono continue)">❚❚<small id="pmPenLeft"></small></button><span class="pm-pens" id="pmPens"></span></span></div>
+    <div class="pm-time"><span class="pm-cat" id="pmCat"></span><span id="pmTime" title="Toucher pour ajuster le temps">20:00</span><button type="button" class="pm-x" id="pmClose" aria-label="Revenir au mode normal" title="Revenir au mode normal">✕</button><button type="button" class="pm-x" id="pmSwap" aria-label="Changer les équipes de côté" title="Changer les équipes de côté">⇄</button><span class="pm-penrow"><button type="button" class="pm-x pm-penp" id="pmPenPause" hidden title="Arrêt de jeu : suspend le temps des punitions (le chrono continue)">❚❚<small id="pmPenLeft"></small></button><span class="pm-pens" id="pmPens"></span></span></div>
   </div>
   <div class="pm-row">
     <button type="button" class="pm-goal v" data-pm="goal" data-team="b" id="pmGoalB">BUT - 0</button>
@@ -2520,7 +2522,7 @@ document.addEventListener("DOMContentLoaded", function(){
   "use strict";
 
   /* ============ Version de la page : un téléphone qui garde une ancienne copie se met à jour seul ============ */
-  var BUILD = "202612090849";
+  var BUILD = "202612090951";
   (function(){
     const tag = document.getElementById("buildTag");
     if(tag && /^\d{12}$/.test(BUILD)) tag.textContent = "Version " + BUILD.slice(0, 4) + "-" + BUILD.slice(4, 6) + "-" + BUILD.slice(6, 8) + " " + BUILD.slice(8, 10) + " h " + BUILD.slice(10, 12);
@@ -8446,6 +8448,7 @@ document.addEventListener("DOMContentLoaded", function(){
     $("pmGoalA").textContent = "BUT - " + $("scoreA").textContent; $("pmGoalB").textContent = "BUT - " + $("scoreB").textContent;
     $("pmTime").textContent = $("timerDisplay").textContent;
     const p = $("periodMark").textContent.trim();
+    $("pmCat").textContent = String(currentCat || "").toUpperCase().replace(/COUPE$/, "");   // catégorie en gros (M15 / M18)
     $("pmPeriod").textContent = /^P\d/.test(p) ? "PÉRIODE " + p.slice(1) : (/prol|OT/i.test(p) ? "PROLONGATION" : p.toUpperCase());
     const running = !!(state.timer && state.timer.running);
     $("pmIcon").textContent = running ? "❚❚" : "▶"; $("pmLabel").textContent = running ? "Pause" : "Jouer";
